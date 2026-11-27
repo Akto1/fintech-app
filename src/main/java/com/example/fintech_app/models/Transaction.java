@@ -32,6 +32,7 @@ public class Transaction {
     private BigDecimal amount;
 
     @Column(nullable = false,unique = false)
+    @Enumerated(EnumType.STRING)
     private Type type;
 
     @Column(nullable = false,unique = false)

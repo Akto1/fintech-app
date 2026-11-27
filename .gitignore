@@ -4,7 +4,7 @@
 *.iws
 *.ipr
 
-
+.env
 target/
 .mvn/
 *.log

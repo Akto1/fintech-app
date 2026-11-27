@@ -4,13 +4,14 @@ package com.example.fintech_app.tests;
 import com.example.fintech_app.DTO.TransactionResponseDTO;
 import com.example.fintech_app.DTO.Transfer;
 import com.example.fintech_app.Exceptions.UserNotFoundException;
+import com.example.fintech_app.Repositories.IdempotencyRepository;
 import com.example.fintech_app.Repositories.TransactionRepository;
 import com.example.fintech_app.Repositories.TransactionsHRepository;
 import com.example.fintech_app.Repositories.UserRepository;
-import com.example.fintech_app.models.Transaction;
-import com.example.fintech_app.models.TransactionsHistory;
-import com.example.fintech_app.models.User;
+import com.example.fintech_app.models.*;
 import com.example.fintech_app.services.TransactionService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,9 +19,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -34,6 +36,10 @@ class TransactionServiceTest {
     private TransactionRepository transactionRepository;
     @Mock
     private TransactionsHRepository transactionsHRepository;
+    @Mock
+    private IdempotencyRepository idempotencyRepository;
+    @Mock
+    private ObjectMapper mapper;
 
     @InjectMocks
     private TransactionService service;
@@ -63,7 +69,7 @@ class TransactionServiceTest {
 
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        TransactionResponseDTO result = service.transfer(senderEmail, dto);
+        TransactionResponseDTO result = service.transfer(senderEmail, dto,"");
 
         assertEquals(new BigDecimal("800"), sender.getBalance());
         assertEquals(new BigDecimal("800"), receiver.getBalance());
@@ -87,7 +93,7 @@ class TransactionServiceTest {
         when(userRepository.findByEmail(senderEmail)).thenReturn(Optional.of(sender));
 
 
-        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto));
+        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto,""));
 
         assertEquals(new BigDecimal("400"), sender.getBalance());
 
@@ -103,8 +109,32 @@ class TransactionServiceTest {
 
         when(userRepository.findByEmail(senderEmail)).thenReturn(Optional.empty());
 
-        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto));
+        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto,""));
 
+        verify(transactionRepository, never()).save(any(Transaction.class));
+    }
+
+    @Test
+    @DisplayName("Идемпотентность - возврат сохраненного ответа")
+    void transfer_Idempotency_ReturnsSavedResponse() throws JsonProcessingException {
+        String idempotencyKey = "test-key";
+        String jsonResponse = "{\"senderId\":1,\"receiverId\":2,\"amount\":100,\"type\":\"TRANSFER\",\"timestamp\":\"2026-11-26T12:00:00\"}";
+
+        IdempotencyRecord record = new IdempotencyRecord();
+        record.setIdempotencyKey(idempotencyKey);
+        record.setStatus(IdempotencyStatus.SUCCESS);
+        record.setResponseBody(jsonResponse);
+        when(mapper.readValue(anyString(),eq(TransactionResponseDTO.class))).thenReturn(new TransactionResponseDTO(1L,2L,new BigDecimal("100"),Type.TRANSFER, LocalDateTime.now()));
+
+        when(idempotencyRepository.findByIdempotencyKey(idempotencyKey)).thenReturn(Optional.of(record));
+
+
+        TransactionResponseDTO result = service.transfer("sender@mail.com", new Transfer("777", new BigDecimal("100")), idempotencyKey);
+
+
+        assertNotNull(result);
+        assertEquals(new BigDecimal("100"), result.amount());
+        verify(userRepository, never()).findByEmail(anyString());
         verify(transactionRepository, never()).save(any(Transaction.class));
     }
 }

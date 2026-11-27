@@ -27,8 +27,9 @@ public class TransactionService {
     private final TransactionsHRepository transactionsHRepository;
     private final IdempotencyRepository idempotencyRepository;
     private final ObjectMapper mapper;
+
     @Transactional
-    public TransactionResponseDTO deposit(String userEmail,BigDecimal amount) {
+    public TransactionResponseDTO deposit(String userEmail, BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Сумма пополнения должна быть больше нуля");
         }
@@ -37,7 +38,7 @@ public class TransactionService {
                 .orElseThrow(() -> new UserNotFoundException("Пользователь не найден"));
 
         User user = userRepository.findByIdForUpdate(userRef.getId())
-                        .orElseThrow(()-> new UserNotFoundException("Счёт не найден"));
+                .orElseThrow(() -> new UserNotFoundException("Счёт не найден"));
         user.setBalance(user.getBalance().add(amount));
         userRepository.save(user);
 
@@ -70,46 +71,43 @@ public class TransactionService {
     }
 
     @Transactional
-    public TransactionResponseDTO transfer(String senderEmail, Transfer dto,String idempotencyKey) {
-        if(idempotencyKey!=null && !idempotencyKey.isEmpty()){
+    public TransactionResponseDTO transfer(String senderEmail, Transfer dto, String idempotencyKey) {
+        IdempotencyRecord currentRecord = null;
+
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             Optional<IdempotencyRecord> existingRecord = idempotencyRepository.findByIdempotencyKey(idempotencyKey);
-            if (existingRecord.isPresent()){
+            if (existingRecord.isPresent()) {
                 IdempotencyRecord record = existingRecord.get();
 
-
-            if(record.getStatus() == IdempotencyStatus.SUCCESS){
-                try {
-                    return mapper.readValue(record.getResponseBody(),TransactionResponseDTO.class);
-                } catch (Exception e) {
-                    throw new RuntimeException("Ошибка при чтении сохраненного объекта",e);
+                if (record.getStatus() == IdempotencyStatus.SUCCESS) {
+                    try {
+                        return mapper.readValue(record.getResponseBody(), TransactionResponseDTO.class);
+                    } catch (Exception e) {
+                        throw new RuntimeException("Ошибка при чтении сохраненного объекта", e);
+                    }
+                } else if (record.getStatus() == IdempotencyStatus.IN_PROGRESS) {
+                    throw new IllegalStateException("Запрос с таким ключом уже обрабатывается, подождите ");
                 }
+                currentRecord = record;
+            } else {
+                IdempotencyRecord newRecord = new IdempotencyRecord();
+                newRecord.setIdempotencyKey(idempotencyKey);
+                newRecord.setStatus(IdempotencyStatus.IN_PROGRESS);
+                currentRecord = idempotencyRepository.save(newRecord);
             }
-            else if (record.getStatus() == IdempotencyStatus.IN_PROGRESS){
-                throw new IllegalStateException("Запрос с таким ключом уже обрабатывается. Подождите ");
-            }
         }
-        else{
-            IdempotencyRecord newRecord = new IdempotencyRecord();
-            newRecord.setIdempotencyKey(idempotencyKey);
-            newRecord.setStatus(IdempotencyStatus.IN_PROGRESS);
-            idempotencyRepository.save(newRecord);
-        }
-        }
-
-
 
         if (dto.amount() == null || dto.amount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Сумма перевода должна быть больше нуля");
         }
 
-
         User senderRef = userRepository.findByEmail(senderEmail)
                 .orElseThrow(() -> new UserNotFoundException("Отправитель не найден"));
 
         User receiverPhone = userRepository.findByPhoneNumber(dto.receiverPhoneNumber())
-                .orElseThrow(()-> new UserNotFoundException("Получатель с таким номером не зарегистрирован"));
+                .orElseThrow(() -> new UserNotFoundException("Получатель с таким номером не зарегистрирован"));
 
-        if(senderRef.getId().equals(receiverPhone.getId())){
+        if (senderRef.getId().equals(receiverPhone.getId())) {
             throw new IllegalArgumentException("Нельзя перевести деньги самому себе");
         }
 
@@ -152,29 +150,7 @@ public class TransactionService {
 
         Transaction saved = transactionRepository.save(transaction);
 
-        if (idempotencyKey != null && !idempotencyKey.isEmpty()) {
-            IdempotencyRecord record = idempotencyRepository.findByIdempotencyKey(idempotencyKey).orElseThrow();
-
-
-            TransactionResponseDTO responseDTO = new TransactionResponseDTO(
-                    saved.getSender().getId(),
-                    saved.getReceiver().getId(),
-                    saved.getAmount(),
-                    saved.getType(),
-                    saved.getTimestamp());
-
-            try {
-                String jsonResponse = mapper.writeValueAsString(responseDTO);
-                record.setResponseBody(jsonResponse);
-                record.setStatus(IdempotencyStatus.SUCCESS);
-                idempotencyRepository.save(record);
-                return responseDTO;
-
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException("Ошибка при сериализации ответа ",e);
-            }
-        }
-        return new TransactionResponseDTO(
+        TransactionResponseDTO responseDTO = new TransactionResponseDTO(
                 saved.getSender().getId(),
                 saved.getReceiver().getId(),
                 saved.getAmount(),
@@ -182,5 +158,19 @@ public class TransactionService {
                 saved.getTimestamp()
         );
 
+        if (currentRecord != null) {
+            try {
+                String jsonResponse = mapper.writeValueAsString(responseDTO);
+                currentRecord.setResponseBody(jsonResponse);
+                currentRecord.setStatus(IdempotencyStatus.SUCCESS);
+                idempotencyRepository.save(currentRecord);
+            } catch (JsonProcessingException e) {
+                throw new RuntimeException("Ошибка при сериализации ответа ", e);
+            }
+        }
+
+        return responseDTO;
     }
 }
+
+

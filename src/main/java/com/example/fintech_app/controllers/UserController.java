@@ -1,6 +1,7 @@
 package com.example.fintech_app.controllers;
 
-import com.example.fintech_app.DTO.UserCreateDTO;
+import com.example.fintech_app.DTO.UserLoginRequest;
+import com.example.fintech_app.DTO.UserRegister;
 import com.example.fintech_app.DTO.UserResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,12 +17,12 @@ public class UserController {
 
     private final UserService service;
     @PostMapping("/register")
-    public  UserResponseDTO createUser(@Valid @RequestBody UserCreateDTO user){
+    public  UserResponseDTO createUser(@Valid @RequestBody UserRegister user){
     return service.createUser(user);
     }
 
     @PostMapping("/login")
-    public String login(@Valid @RequestBody UserCreateDTO user){
+    public String login(@Valid @RequestBody UserLoginRequest user) {
         return service.login(user);
     }
 

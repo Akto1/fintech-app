@@ -31,10 +31,10 @@ public class User implements UserDetails {
     @Column(nullable = false,length = 10)
     private String username;
 
-    @Column(nullable = false,unique = false,updatable = true,length = 30)
+    @Column(nullable = false,unique = true,updatable = false, length = 30)
     private String email;
 
-    @Column(updatable = true,nullable = false,length = 100)
+    @Column(updatable = false,nullable = false,length = 100)
     private String password;
 
     @Column(nullable = false,updatable = true)

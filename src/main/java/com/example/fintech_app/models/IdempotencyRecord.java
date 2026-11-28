@@ -16,6 +16,9 @@ public class IdempotencyRecord {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "user_id")
+    private Long user_id;
+
     @NotBlank
     @Column(name = "idempotency_Key", nullable = false,unique = true)
     private String idempotencyKey;

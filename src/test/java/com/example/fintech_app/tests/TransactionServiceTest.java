@@ -3,6 +3,7 @@ package com.example.fintech_app.tests;
 
 import com.example.fintech_app.DTO.TransactionResponseDTO;
 import com.example.fintech_app.DTO.Transfer;
+import com.example.fintech_app.Exceptions.InsufficientFundsException;
 import com.example.fintech_app.Exceptions.UserNotFoundException;
 import com.example.fintech_app.Repositories.IdempotencyRepository;
 import com.example.fintech_app.Repositories.TransactionRepository;
@@ -82,23 +83,28 @@ class TransactionServiceTest {
     @DisplayName("Недостаточно средств для перевода")
     void transfer_InsufficientFunds() {
         User sender = new User();
-        sender.setPhoneNumber("7 700 744 4443");
-        sender.setBalance(new BigDecimal("400"));
+       sender.setId(1L);
+       sender.setPhoneNumber("7 700 746 7794");
+       sender.setEmail("emilbejlinson@gmail.com");
+       sender.setBalance(new BigDecimal(400));
 
         User receiver = new User();
-        receiver.setPhoneNumber("7 700 746 7794");
-        Transfer dto = new Transfer(receiver.getPhoneNumber(), new BigDecimal("600"));
-        String senderEmail = "test@mail.com";
+        receiver.setId(2L);
+        receiver.setPhoneNumber("7 707 746 7794");
+        receiver.setBalance(new BigDecimal(600));
 
-        when(userRepository.findByEmail(senderEmail)).thenReturn(Optional.of(sender));
+        Transfer dto = new Transfer(receiver.getPhoneNumber(),new BigDecimal(600));
 
+        when(userRepository.findByEmail(sender.getEmail())).thenReturn(Optional.of(sender));
 
-        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto,""));
+        when(userRepository.findByPhoneNumber(receiver.getPhoneNumber())).thenReturn(Optional.of(receiver));
 
-        assertEquals(new BigDecimal("400"), sender.getBalance());
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(sender));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(receiver));
 
-
-        verify(transactionRepository, never()).save(any(Transaction.class));
+        assertThrows(InsufficientFundsException.class,()-> service.transfer(sender.getEmail(),dto,""));
+        assertEquals(new BigDecimal(400),sender.getBalance());
+        verify(transactionRepository,never()).save(any(Transaction.class));
     }
 
     @Test

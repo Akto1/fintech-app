@@ -1,6 +1,7 @@
 package com.example.fintech_app.services;
 
-import com.example.fintech_app.DTO.UserCreateDTO;
+import com.example.fintech_app.DTO.UserLoginRequest;
+import com.example.fintech_app.DTO.UserRegister;
 import com.example.fintech_app.DTO.UserResponseDTO;
 import com.example.fintech_app.Exceptions.UserNotFoundException;
 import com.example.fintech_app.Repositories.UserRepository;
@@ -21,7 +22,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder encoder;
     private final JWTService jwtService;
-    public UserResponseDTO createUser(@Valid  UserCreateDTO dto){
+    public UserResponseDTO createUser(@Valid UserRegister dto){
 
         if(userRepository.existsByEmail(dto.email())){
             throw new IllegalArgumentException("Пользователь с такой почтой уже зарегистрирован");
@@ -45,7 +46,7 @@ public class UserService {
     }
 
 
-    public String login(@Valid UserCreateDTO dto){
+    public String login(@Valid UserLoginRequest dto){
         User existingUser = userRepository.findByEmail(dto.email()).orElseThrow(()-> new BadCredentialsException("Неверный логин или пароль!"));
     if(!encoder.matches(dto.password(), existingUser.getPassword())){
     throw new BadCredentialsException("Неверный логин или пароль!");
@@ -62,3 +63,4 @@ public class UserService {
                 + "\n" + "Ваш баланс : " + findUser.getBalance() + " Тенге\n" + "Ваша роль : " + findUser.getRoles();
     }
 }
+

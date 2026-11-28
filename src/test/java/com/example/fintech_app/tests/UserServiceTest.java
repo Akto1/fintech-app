@@ -1,6 +1,6 @@
 package com.example.fintech_app.tests;
 
-import com.example.fintech_app.DTO.UserCreateDTO;
+import com.example.fintech_app.DTO.UserRegister;
 import com.example.fintech_app.Repositories.UserRepository;
 import com.example.fintech_app.models.User;
 import com.example.fintech_app.services.JWTService;
@@ -67,7 +67,7 @@ public class UserServiceTest {
         user.setEmail("raul123@gmail.com");
         user.setPassword("1234");
 
-        UserCreateDTO dto = new UserCreateDTO(user.getUsername(), user.getPhoneNumber(),user.getEmail(), user.getPassword());
+        UserRegister dto = new UserRegister(user.getUsername(), user.getPhoneNumber(),user.getEmail(), user.getPassword());
         when(userRepository.existsByEmail(user.getEmail())).thenReturn(true);
 
         assertThrows(IllegalArgumentException.class, () -> userService.createUser(dto));

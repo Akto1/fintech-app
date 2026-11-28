@@ -75,6 +75,7 @@ public class TransactionService {
         IdempotencyRecord currentRecord = null;
 
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            String uniqueKey = senderEmail + "_" + idempotencyKey;
             Optional<IdempotencyRecord> existingRecord = idempotencyRepository.findByIdempotencyKey(idempotencyKey);
             if (existingRecord.isPresent()) {
                 IdempotencyRecord record = existingRecord.get();
@@ -90,10 +91,10 @@ public class TransactionService {
                 }
                 currentRecord = record;
             } else {
-                IdempotencyRecord newRecord = new IdempotencyRecord();
-                newRecord.setIdempotencyKey(idempotencyKey);
-                newRecord.setStatus(IdempotencyStatus.IN_PROGRESS);
-                currentRecord = idempotencyRepository.save(newRecord);
+                    IdempotencyRecord newRecord = new IdempotencyRecord();
+                    newRecord.setIdempotencyKey(uniqueKey);
+                    newRecord.setStatus(IdempotencyStatus.IN_PROGRESS);
+                    currentRecord = idempotencyRepository.save(newRecord);
             }
         }
 

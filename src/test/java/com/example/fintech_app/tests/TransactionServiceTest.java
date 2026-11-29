@@ -72,11 +72,14 @@ class TransactionServiceTest {
 
         TransactionResponseDTO result = service.transfer(senderEmail, dto,"");
 
-        assertEquals(new BigDecimal("800"), sender.getBalance());
-        assertEquals(new BigDecimal("800"), receiver.getBalance());
+        assertNotNull(result);
 
-        verify(transactionsHRepository, times(1)).save(any(TransactionsHistory.class));
-        verify(transactionRepository, times(1)).save(any(Transaction.class));
+        assertEquals(0,new BigDecimal("800").compareTo(sender.getBalance()));
+        assertEquals(0,new BigDecimal("800").compareTo(receiver.getBalance()));
+
+        verify(transactionsHRepository).save(any(TransactionsHistory.class));
+        verify(transactionRepository).save(any(Transaction.class));
+        System.out.println("Успешный перевод");
     }
 
     @Test
@@ -105,6 +108,7 @@ class TransactionServiceTest {
         assertThrows(InsufficientFundsException.class,()-> service.transfer(sender.getEmail(),dto,""));
         assertEquals(new BigDecimal(400),sender.getBalance());
         verify(transactionRepository,never()).save(any(Transaction.class));
+        System.out.println("Недостаточно средств для совершения перевода");
     }
 
     @Test
@@ -115,9 +119,10 @@ class TransactionServiceTest {
 
         when(userRepository.findByEmail(senderEmail)).thenReturn(Optional.empty());
 
-        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto,""));
+        assertThrows(UserNotFoundException.class, () -> service.transfer(senderEmail, dto,"key"));
 
         verify(transactionRepository, never()).save(any(Transaction.class));
+        System.out.println("Пользователь для совершения перевода не найден ");
     }
 
     @Test
@@ -142,5 +147,6 @@ class TransactionServiceTest {
         assertEquals(new BigDecimal("100"), result.amount());
         verify(userRepository, never()).findByEmail(anyString());
         verify(transactionRepository, never()).save(any(Transaction.class));
+        System.out.println("Возврат сохраненного ответа");
     }
 }

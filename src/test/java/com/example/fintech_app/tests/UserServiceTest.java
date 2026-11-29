@@ -1,5 +1,6 @@
 package com.example.fintech_app.tests;
 
+import com.example.fintech_app.DTO.UserLoginRequest;
 import com.example.fintech_app.DTO.UserRegister;
 import com.example.fintech_app.Repositories.UserRepository;
 import com.example.fintech_app.models.User;
@@ -41,22 +42,24 @@ public class UserServiceTest {
         user.setEmail("emil123@gmail.com");
         user.setPassword("pass1234");
 
-
-        UserCreateDTO dto = new UserCreateDTO("emil", "7 700 746 7794", "emil123@gmail.com","pass123");
+        UserLoginRequest login = new UserLoginRequest("emil123@gmail.com","pass123");
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(encoder.matches("pass123", "pass1234")).thenReturn(false);
-        assertThrows(BadCredentialsException.class, () -> userService.login(dto));
+        assertThrows(BadCredentialsException.class, () -> userService.login(login));
         verify(jwtService, never()).generateToken(anyString());
+        System.out.println( "Неверный пароль");
     }
 
     @Test
     @DisplayName("NotFoundUser")
     void notFound() {
 
-        UserCreateDTO dto = new UserCreateDTO("boris", "7 700 746 7794", "123@gmail.com","123");
+        UserRegister dto = new UserRegister("boris", "7 700 746 7794", "123@gmail.com","123");
+        UserLoginRequest login = new UserLoginRequest("123@gmail.com","123");
         when(userRepository.findByEmail(dto.email())).thenReturn(Optional.empty());
-        assertThrows(BadCredentialsException.class, () -> userService.login(dto));
+        assertThrows(BadCredentialsException.class, () -> userService.login(login));
         verify(jwtService, never()).generateToken(anyString());
+        System.out.println("Пользователь не найден");
     }
 
     @Test
@@ -72,6 +75,7 @@ public class UserServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> userService.createUser(dto));
         verify(userRepository, never()).save(any());
+        System.out.println("Пользователь уже существует");
     }
 
     @Test
@@ -82,13 +86,13 @@ public class UserServiceTest {
         user.setEmail("alesha1234@gmail.com");
         user.setPassword("encoded_pass");
 
-        UserCreateDTO dto = new UserCreateDTO("Alesha","7 700 746 7794","alesha1234@gmail.com","1234");
+        UserLoginRequest login = new UserLoginRequest("alesha1234@gmail.com","1234");
         when(userRepository.findByEmail("alesha1234@gmail.com")).thenReturn(Optional.of(user));
         when(encoder.matches("1234","encoded_pass")).thenReturn(true);
         when(jwtService.generateToken("alesha1234@gmail.com")).thenReturn("fake_token");
-        String result = userService.login(dto);
+        String result = userService.login(login);
         assertEquals("fake_token",result);
     verify(jwtService).generateToken("alesha1234@gmail.com");
-
+        System.out.println("Успешный вход");
     }
 }
